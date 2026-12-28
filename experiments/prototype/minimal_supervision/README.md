@@ -1,13 +1,7 @@
 # Minimal-supervision reproduction scripts
 
 This directory contains the source scripts used to reproduce the Fuzzy Prototype
-Network (FPN) results reported in the arXiv draft. It intentionally contains
-only Python source files and this document. Model checkpoints, datasets,
-configurations, result JSON files, logs, figures, and notebooks are not copied
-into this directory.
-
-The article and its other derivatives are maintained in the separate `article`
-submodule/repository.
+Network (FPN) results reported in the arXiv draft. 
 
 ## Included scripts
 
