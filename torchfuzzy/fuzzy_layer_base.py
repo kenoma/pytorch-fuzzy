@@ -100,8 +100,29 @@ class FuzzyLayerBase(nn.Module):
         diff = x.unsqueeze(1) - self.centers.unsqueeze(0)       # (batch, out, n)
         if self.input_mask is not None:
             diff = diff * self.input_mask.unsqueeze(0)
-        mul  = torch.matmul(A.unsqueeze(0), diff.unsqueeze(-1)).squeeze(-1)
+        if self._rx2_lean(diff):
+            # y_j = A_j d_j через bmm, где батчем идут термы: без раскрытия A
+            # в (batch, out, n, n). Нужно при больших d_fuzzy (512 терм x
+            # batch 1024 = 537 MiB на один forward, и это держит autograd).
+            d = diff.transpose(0, 1)                            # (out, batch, n)
+            mul = torch.bmm(d, A.transpose(-1, -2)).transpose(0, 1)
+        else:
+            mul = torch.matmul(A.unsqueeze(0),
+                               diff.unsqueeze(-1)).squeeze(-1)
         return (mul * mul).sum(dim=-1)                          # (batch, out)
+
+    @staticmethod
+    def _rx2_lean(diff: Tensor, budget = 1.0e8) -> bool:
+        """Щадящий путь — для слоёв с большим числом терм.
+
+        По наивному пути A раскрывается в (batch, out, n, n): при d_fuzzy=512
+        это 537 MB на один forward с batch=1024 (и их держит autograd), при
+        64 термах — 67 MB, что нормально. Условие по `out` гарантирует, что
+        прежние конфигурации (d_fuzzy=64) считаются наивным путём побитово
+        как раньше.
+        """
+        batch, out, n = diff.shape
+        return out >= 128 and batch * out * n * n * diff.element_size() > budget
 
     def forward(self, x: Tensor) -> Tensor:
         out = self._membership(self._rx2(x))                    # (batch, out)
